@@ -3,6 +3,24 @@ mod_http3 changes
 Changes are listed most recent first.
 Security-related entries always appear at the top of their release block.
 
+v0.0.79 (2026-12-01)
+--------------------
+  *) SECURITY: HTTP/3 is served only on the address given to Listen, as
+     for TCP. Before, the QUIC socket took the whole port on every address
+     of the host. When Listen gives the HTTP/3 host several addresses, one
+     QUIC socket cannot serve them, so HTTP/3 is not started and no
+     Alt-Svc is sent. From httpd trunk (#1069).
+     [Arturo Bernal]
+
+  *) A request is kept until its response is queued. Before, the end of
+     the request could free it while the stream worker still used it.
+     A request that the client resets before its end is not processed
+     (RFC 9114 4.1.2). Closed client uni streams and requests that were
+     never dispatched are freed while the connection lives. A request
+     stream that the server rejects is no longer read. From httpd trunk
+     (#1058 and its follow-up commits 0b9dee4116 and 756c340d54).
+     [Jim Jagielski]
+
 v0.0.78 (2026-11-14)
 --------------------
   *) A CONNECT request with no :path no longer crashes the child process.
