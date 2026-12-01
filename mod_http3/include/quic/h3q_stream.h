@@ -86,6 +86,13 @@ int h3q_stream_read(h3q_stream* st, unsigned char* buf, size_t read_size, size_t
 void h3q_stream_is_read_finished(h3q_stream* st, int* read_finished, int* write_finished);
 
 /**
+ * Whether the peer reset the stream's read side (RESET_STREAM).
+ * @param st Stream to query; NULL reports 0.
+ * @return Non-zero for a stream the peer reset.
+ */
+int h3q_stream_is_read_reset(h3q_stream* st);
+
+/**
  * Whether any of the stream's data arrived as 0-RTT, so it may be a replay.
  * @param st Stream to query; NULL reports 0.
  * @return Non-zero for a stream with 0-RTT data.
@@ -98,6 +105,14 @@ int h3q_stream_is_early(h3q_stream* st);
  * @param err Application error code to report.
  */
 void h3q_stream_reset(h3q_stream* st, uint64_t err);
+
+/**
+ * Abort both halves of a stream: reset the sending half, and send
+ * STOP_SENDING so the peer's further data is discarded.
+ * @param st  Stream to abort; NULL is ignored.
+ * @param err Application error code to report.
+ */
+void h3q_stream_abort(h3q_stream* st, uint64_t err);
 
 /**
  * Free a stream handle.
