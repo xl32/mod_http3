@@ -1,12 +1,33 @@
 import os
+import socket
+import time
 
 from pyhttpd.env import HttpdTestEnv, HttpdTestSetup
 from pyhttpd.conf import HttpdConf
 from pyhttpd.certs import Credentials
 
 
+DATA_SIZES = {"h3data-0": 0, "h3data-1k": 1024, "h3data-100k": 100 * 1024,
+              "h3data-1m": 1024 * 1024}
+
+
+def data_bytes(size: int) -> bytes:
+    """Content that shows where a misplaced chunk came from."""
+    line = b"0123456789abcdef" * 4
+    out = bytearray()
+    while len(out) < size:
+        out += b"%08d:" % len(out) + line + b"\n"
+    return bytes(out[:size])
+
+
 class H3TestSetup(HttpdTestSetup):
     """Loads mod_http3 in addition to the standard test modules."""
+
+    def _make_htdocs(self):
+        super()._make_htdocs()
+        for name, size in DATA_SIZES.items():
+            with open(os.path.join(self.env.server_docs_dir, name), "wb") as fd:
+                fd.write(data_bytes(size))
 
     def _make_modules_conf(self):
         super()._make_modules_conf()
@@ -62,6 +83,64 @@ class H3TestEnv(HttpdTestEnv):
             return self._test_cert_file
         return None
 
+    # The helpers below are as in the httpd trunk test suite, so its tests run here.
+    @property
+    def h3_domain(self) -> str:
+        return f"test1.{self.http_tld}"
+
+    def h3_get(self, url, options=None):
+        return self.curl_raw([url], options=["--http3-only", "-k"] + (options or []))
+
+    def h3_client(self, **kwargs):
+        from pyhttpd.h3client import H3Client
+        return H3Client(self, **kwargs)
+
+    @staticmethod
+    def set_httpd_env(name, value):
+        """apachectl inherits the environment; None removes the variable."""
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+    @staticmethod
+    def udp_port_in_use(port: int) -> bool:
+        s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        try:
+            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            s.bind(("::", port))
+            return False
+        except OSError:
+            return True
+        finally:
+            s.close()
+
+    def wait_udp_port(self, port: int, in_use: bool = True, timeout: float = 5) -> bool:
+        end = time.monotonic() + timeout
+        while self.udp_port_in_use(port) != in_use:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.1)
+        return True
+
+    @staticmethod
+    def free_udp_port() -> int:
+        s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        try:
+            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            s.bind(("::", 0))
+            return s.getsockname()[1]
+        finally:
+            s.close()
+
+    def rewrite_test_conf(self, old: str, new: str):
+        """Replace text in the installed configuration, for a graceful restart."""
+        with open(self._test_conf) as fd:
+            conf = fd.read()
+        assert old in conf, f"{old!r} not in {self._test_conf}"
+        with open(self._test_conf, "w") as fd:
+            fd.write(conf.replace(old, new))
+
     def setup_httpd(self, setup=None):
         if setup is None:
             setup = H3TestSetup(env=self)
@@ -71,6 +150,20 @@ class H3TestEnv(HttpdTestEnv):
 class H3Conf(HttpdConf):
     def __init__(self, env: H3TestEnv):
         super().__init__(env)
+
+    def add_h3_protocol(self):
+        self.add("Protocols h3 http/1.1")
+        return self
+
+    def add_h3_vhost(self, directives=None, domain=None):
+        """test1 alone on the https port, serving HTTP/3 and /cgi/."""
+        self.start_vhost([domain or self.env.h3_domain], port=self.env.https_port,
+                         doc_root="htdocs", with_ssl=True)
+        self.add(f"H3Port {self.env.https_port}")
+        self.add_h3_protocol()
+        self.add(directives or [])
+        self.end_vhost()
+        return self
 
     def add_vhost_test1(
         self,

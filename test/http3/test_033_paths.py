@@ -102,13 +102,18 @@ class _Client:
         self.sock.close()
 
 
-def _v6_loopback():
+def _v6_loopback(env):
+    """::1 exists and httpd listens on IPv6: HTTP/3 follows the TCP Listen address."""
     try:
         with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as s:
             s.bind(("::1", 0))
-        return True
     except OSError:
         return False
+    try:
+        with open("/proc/net/tcp6") as fd:
+            return any(line.split()[1].endswith(f":{env.https_port:04X}") for line in fd.readlines()[1:])
+    except OSError:
+        return True
 
 
 class TestSourceAddress:
@@ -131,8 +136,8 @@ class TestSourceAddress:
         c.close()
 
     def test_003_ipv6_loopback(self, env):
-        if not _v6_loopback():
-            pytest.skip("no ::1 in this host")
+        if not _v6_loopback(env):
+            pytest.skip("no ::1 in this host, or httpd does not listen on IPv6")
         c = _Client(env, "::1")
         assert c.handshake()
         c.close()
@@ -154,8 +159,8 @@ class TestEcn:
     @pytest.mark.parametrize("host", ["127.0.0.1", "::1"])
     def test_001_server_reports_the_marks_it_got(self, env, host):
         """A client that sends ECT(0) gets ACK_ECN frames (type 0x03) back."""
-        if ":" in host and not _v6_loopback():
-            pytest.skip("no ::1 in this host")
+        if ":" in host and not _v6_loopback(env):
+            pytest.skip("no ::1 in this host, or httpd does not listen on IPv6")
         c = _Client(env, host, tos=ECT0)
         assert c.handshake()
         for _ in range(5):
@@ -167,8 +172,8 @@ class TestEcn:
     @pytest.mark.parametrize("host", ["127.0.0.1", "::1"])
     def test_002_server_marks_its_packets(self, env, host):
         """ngtcp2 tests the path with ECT(0); the mark must reach the wire."""
-        if ":" in host and not _v6_loopback():
-            pytest.skip("no ::1 in this host")
+        if ":" in host and not _v6_loopback(env):
+            pytest.skip("no ::1 in this host, or httpd does not listen on IPv6")
         c = _Client(env, host)
         assert c.handshake()
         for _ in range(5):
