@@ -130,3 +130,15 @@ class TestHeaderLimits:
         r = env.curl_get(env.mkurl("https", "test1", "/index.html"), options=["--http3-only", "-k"])
         assert r.exit_code == 0, r.stderr + r.stdout
         assert r.response["status"] == 200
+
+    def test_010_request_line_over_limitrequestline_gets_414(self, env):
+        """LimitRequestLine bounds the request line mod_http3 builds, as for HTTP/1.1."""
+        conf = H3Conf(env)
+        conf.add("LimitRequestLine 1024")
+        conf.add_vhost_test1().install()
+        assert env.apache_restart() == 0
+        url = env.mkurl("https", "test1", "/" + "a" * 2000)
+        assert env.curl_get(url, options=["--http1.1", "-k"]).response["status"] == 414
+        r = env.curl_get(url, options=["--http3-only", "-k"])
+        assert r.exit_code == 0, r.stderr + r.stdout
+        assert r.response["status"] == 414
