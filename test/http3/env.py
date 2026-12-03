@@ -2,6 +2,8 @@ import os
 import socket
 import time
 
+import pytest
+
 from pyhttpd.env import HttpdTestEnv, HttpdTestSetup
 from pyhttpd.conf import HttpdConf
 from pyhttpd.certs import Credentials
@@ -9,6 +11,13 @@ from pyhttpd.certs import Credentials
 
 DATA_SIZES = {"h3data-0": 0, "h3data-1k": 1024, "h3data-100k": 100 * 1024,
               "h3data-1m": 1024 * 1024}
+
+
+def known_bug(failed: bool, reason: str):
+    # an xfail mark would also turn the error log check at teardown into
+    # an xfail, hiding whatever else the test made httpd log
+    if failed:
+        pytest.xfail(reason)
 
 
 def data_bytes(size: int) -> bytes:
