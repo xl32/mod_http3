@@ -10,7 +10,7 @@ from pyhttpd.certs import Credentials
 
 
 DATA_SIZES = {"h3data-0": 0, "h3data-1k": 1024, "h3data-100k": 100 * 1024,
-              "h3data-1m": 1024 * 1024}
+              "h3data-1m": 1024 * 1024, "h3data-10m": 10 * 1024 * 1024}
 
 
 def known_bug(failed: bool, reason: str):
