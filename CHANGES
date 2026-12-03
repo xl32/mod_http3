@@ -3,6 +3,48 @@ mod_http3 changes
 Changes are listed most recent first.
 Security-related entries always appear at the top of their release block.
 
+v0.0.80 (2026-12-03)
+--------------------
+  *) A response given up for making no progress (H3StreamTimeout) ends
+     with a stream reset. Before, it ended with a FIN after the data
+     already sent, so the client could take a cut-short body as complete.
+     From httpd trunk (d32392b2a8).
+     [Jim Jagielski]
+
+  *) A response that only waits its turn is no longer given up. nghttp3
+     sends the responses of a connection one at a time, so a queued
+     response got no ACKs and was taken for stalled. Now ACKs anywhere on
+     the connection count as progress while the stream's own window is
+     open. From httpd trunk (397f748301).
+     [Jim Jagielski]
+
+  *) HTTPS and the SSL_PROTOCOL, SSL_CIPHER, SSL_CIPHER_* and
+     SSL_SESSION_RESUMED variables are set over HTTP/3 for mod_rewrite
+     %{SSL:...}, mod_headers %{...}s and the other ap_ssl_var_lookup()
+     callers. HTTPS used to be "off" and the SSL_ variables empty.
+     From httpd trunk (#1078).
+     [Arturo Bernal]
+
+  *) An HTTP/3 request selects an IP-based virtual host by the address
+     the client sent to, as TCP does. Before, the local address was
+     0.0.0.0, so another IP-based virtual host could serve the request,
+     and %A logged 0.0.0.0. An address that no IP-based virtual host
+     names still reaches the first HTTP/3 virtual host (known bug).
+     From httpd trunk (#1070).
+     [Arturo Bernal]
+
+  *) Faster downloads: ngtcp2 raises its sending rate only while the
+     connection is kept busy, but the control packets of a connection
+     were sent before its response data, so ngtcp2 saw an idle
+     connection. Now each pass sends once, after the stream data.
+     From httpd trunk (19a3fec5bd).
+     [Jim Jagielski]
+
+  *) A request line longer than LimitRequestLine gets 414, as over
+     HTTP/1.1. Before, it ended in 403 with AH00036. From httpd trunk
+     (#985).
+     [Michiel W. Beijen]
+
 v0.0.79 (2026-12-01)
 --------------------
   *) SECURITY: HTTP/3 is served only on the address given to Listen, as
