@@ -61,3 +61,45 @@ class TestSSLEnv:
         assert r.response is not None
         assert r.response["status"] == 200
         assert r.response["json"]["server_protocol"] == "HTTP/1.1"
+
+
+class TestSslVarLookup:
+    """ap_ssl_var_lookup() callers (mod_headers, mod_rewrite) see the TLS state of an HTTP/3 request."""
+
+    @pytest.fixture(autouse=True, scope="class")
+    def _class_scope(self, env):
+        H3Conf(env).add_h3_vhost(directives=[
+            'Header always set X-SSL-Protocol "%{SSL_PROTOCOL}s"',
+            'Header always set X-HTTPS "%{HTTPS}s"',
+            'Header always set X-Lower-HTTPS "%{https}s"',
+            'Header always set X-SSL-Interface "%{SSL_VERSION_INTERFACE}s"',
+            "RewriteEngine on",
+            r"RewriteCond %{SSL:ssl_protocol} ^TLSv1\.3$",
+            "RewriteCond %{SSL:HTTPS} =on",
+            "RewriteRule ^/sslvar$ /sslvar-tls13 [R=302,L]",
+        ]).install()
+        assert env.apache_restart() == 0
+
+    def _get(self, env, path, proto):
+        url = f"https://{env.h3_domain}:{env.https_port}{path}"
+        r = env.curl_get(url, options=[proto, "-k"])
+        assert r.exit_code == 0, r.stderr + r.stdout
+        return r.response
+
+    def test_020_headers(self, env):
+        h1 = self._get(env, "/", "--http1.1")
+        h3 = self._get(env, "/", "--http3-only")
+        assert h3["protocol"] == "HTTP/3"
+        assert h3["header"]["x-https"] == "on"
+        assert h3["header"]["x-lower-https"] == "on"
+        assert h3["header"]["x-ssl-protocol"] == "TLSv1.3"
+        # names mod_http3 does not know still reach mod_ssl
+        assert h3["header"]["x-ssl-interface"] == h1["header"]["x-ssl-interface"]
+        assert h3["header"]["x-ssl-interface"].startswith("mod_ssl/")
+
+    def test_021_rewrite(self, env):
+        h1 = self._get(env, "/sslvar", "--http1.1")
+        assert h1["status"] == 302, "the rewrite rule does not match over HTTP/1.1 either"
+        r = self._get(env, "/sslvar", "--http3-only")
+        assert r["status"] == 302
+        assert r["header"]["location"].endswith("/sslvar-tls13")
