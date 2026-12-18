@@ -3,6 +3,39 @@ mod_http3 changes
 Changes are listed most recent first.
 Security-related entries always appear at the top of their release block.
 
+v0.0.81 (2026-12-18)
+--------------------
+  *) SECURITY: :authority takes precedence over the Host field, as RFC
+     9114 4.3.1 requires. Before, a request with a different Host was
+     routed, access-checked and logged under the Host's virtual host.
+     A different Host is now replaced, logged at debug level and kept in
+     H3_ORIGINAL_HOST. From httpd PR #1273.
+
+  *) A POST that a per-directory rewrite sends on to a CGI or PHP
+     handler keeps its body and HTTPS=on over HTTP/3. Before, the
+     internally redirected request got an empty body.
+     From httpd PR #1242.
+
+  *) A connection turned away during a graceful stop or at
+     H3MaxConnections is closed with CONNECTION_REFUSED. Before, it was
+     dropped after the handshake and the client waited out its idle
+     timeout. From httpd trunk (4af1bdb4c3).
+     [Jim Jagielski]
+
+  *) The QPACK inserts of a response leave before the header block that
+     uses them, so the client no longer blocks on headers it cannot
+     decode yet. From httpd trunk (5c58daaf2d).
+     [Jim Jagielski]
+
+  *) Less CPU under load: workers wake the event thread with at most one
+     datagram outstanding, instead of one per response chunk.
+     From httpd trunk (8b6d599491).
+     [Jim Jagielski]
+
+  *) A child waiting for the QUIC port no longer leaks memory on every
+     retry. From httpd trunk (#940).
+     [Michiel W. Beijen]
+
 v0.0.80 (2026-12-03)
 --------------------
   *) A response given up for making no progress (H3StreamTimeout) ends
