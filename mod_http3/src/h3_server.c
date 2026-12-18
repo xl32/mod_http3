@@ -201,12 +201,21 @@ static void release_port(int fd)
 static void* APR_THREAD_FUNC port_acquire_thread_fn(apr_thread_t* thread H3_UNUSED, void* data)
 {
     struct port_acquire_args* args = data;
+    /* Each attempt allocates; clear them, or retrying leaks for the life
+     * of the child. A successful attempt's socket stays in ptry. */
+    apr_pool_t* ptry = NULL;
+    if (apr_pool_create(&ptry, args->pool) != APR_SUCCESS)
+    {
+        ap_log_error(APLOG_MARK, APLOG_ERR, 0, args->vhost, "port acquirer: could not create a pool");
+        return NULL;
+    }
     while (!child_stopping)
     {
         int udp_fd = -1;
-        apr_status_t rv = acquire_port(args->pool, args->vhost, args->conf, &udp_fd);
+        apr_status_t rv = acquire_port(ptry, args->vhost, args->conf, &udp_fd);
         if (rv == APR_EAGAIN)
         {
+            apr_pool_clear(ptry);
             apr_sleep(apr_time_from_msec(H3_PORT_ACQUIRE_RETRY_MS));
             continue;
         }
