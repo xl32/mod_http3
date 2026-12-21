@@ -4,7 +4,7 @@ mod_http3 lives in Apache httpd trunk under `modules/http3` since #888
 (2026-10-30). This table maps every trunk change and PR to where it is in
 this fork (version tag, commit, branch), and says why one was not taken.
 
-Checked against trunk `60e80748cb` (2026-12-17) and this fork at `v0.0.81`.
+Checked against trunk `60e80748cb` (2026-12-17) and this fork at `v0.0.82`.
 PR numbers are apache/httpd pull requests. "—" in the PR column means a
 commit pushed to trunk directly.
 
@@ -23,7 +23,7 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | #947 | 80a9294000 | Session allocator race, stuck graceful drain, blocked-stream spin. Ours, `httpd:h3-stability-fixes` | 0882a5c, dca480e, 870661a | v0.0.72 | `trunk-bugfixes` |
 | — | e332947e74 | Allocator mutex on the session pool | 0882a5c (same fix) | v0.0.72 | `trunk-bugfixes` |
 | #948 | c98b68c230 | HTTP/3 certificate from mod_ssl, selected by SNI. Ours, `httpd:h3-ssl-cert-inherit` | af68854dfe, ebaef8b3fc, edaf884 | v0.0.71 | `ssl-cert-inheritance`  |
-| #948 (vhost order) | c98b68c230 | HTTP/3 served from the first-defined SSL virtual host, mod_ssl's default. Ours, `httpd:h3-ssl-cert-inherit` 5e3610e759 | "Serve HTTP/3 from the first virtual host defined" | unreleased | `master` |
+| #948 (vhost order) | c98b68c230 | HTTP/3 served from the first-defined SSL virtual host, mod_ssl's default. Ours, `httpd:h3-ssl-cert-inherit` 5e3610e759 | "Serve HTTP/3 from the first virtual host defined" | v0.0.82 | `master` |
 | #951 | 68b246ec76 | QUIC transport on ngtcp2, with 0-RTT, GSO/GRO, SO_REUSEPORT buckets, parent socket, window autotuning. Ours, `httpd:h3-ngtcp2` | c7cf1e0 and the v0.0.72–v0.0.74 series; 3ba3f60e6b (= trunk 078473d715) | v0.0.72–v0.0.74, v0.0.77 | `ngtcp2-0rtt`, `h3-udp-gso`, `h3-flow-window`, `h3-reuseport`, `h3-bind-early` |
 | #993 (test) | 68d7f70f7f | test_h3_014_04: children exit cleanly over start/request/stop cycles | a803203a74 | v0.0.78 | `master` |
 | #1033 | 2fda7087d4 | Docs: connection migration, slowness, ngtcp2. Ours, `httpd:h3-docs` | 921f4609df | v0.0.78 | `master` |
@@ -43,9 +43,9 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | — | 8b6d599495 | Wake the event thread with at most one datagram outstanding | 6edc4c8895 | v0.0.81 | `master` |
 | #1273 (open) | — | `:authority` takes precedence over Host | 4526e7a2b3 | v0.0.81 | `master` |
 | #1242 (open) | — | Request body and TLS environment kept across internal redirects | cc08a76650 | v0.0.81 | `master` |
-| #941 (part 2) | 8cef35750f | Grace deadline, final GOAWAY and rapid close when draining, not only when stopping | "Apply the stop grace period and rapid close when draining too", with the new test_041 | unreleased | `master` |
-| #1201 (open) | — | Split `Cookie` fields joined with `; ` (RFC 9114 4.2.1), LimitRequestFieldSize on the result (BZ 70397) | "Preserve split Cookie fields", tests as test_040 | unreleased | `master` |
-| #1073 (problem only) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Sent to Apache from `httpd:h3-no-h3-host` | unreleased | `master` |
+| #941 (part 2) | 8cef35750f | Grace deadline, final GOAWAY and rapid close when draining, not only when stopping | "Apply the stop grace period and rapid close when draining too", with the new test_041 | v0.0.82 | `master` |
+| #1201 (open) | — | Split `Cookie` fields joined with `; ` (RFC 9114 4.2.1), LimitRequestFieldSize on the result (BZ 70397) | "Preserve split Cookie fields", tests as test_040 | v0.0.82 | `master` |
+| #1073 (problem only) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Sent to Apache from `httpd:h3-no-h3-host` | v0.0.82 | `master` |
 
 ## Skipped on purpose
 

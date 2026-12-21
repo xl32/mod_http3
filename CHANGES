@@ -3,6 +3,32 @@ mod_http3 changes
 Changes are listed most recent first.
 Security-related entries always appear at the top of their release block.
 
+v0.0.82 (2026-12-21)
+--------------------
+  *) Split Cookie fields are joined with "; " (RFC 9114 4.2.1). Before,
+     only the last one reached the application, so logins failed with
+     browsers that split cookies, such as Chrome and Edge: WordPress
+     reported cookies disabled, Nextcloud looped on its login page.
+     LimitRequestFieldSize applies to the joined field.
+     From httpd PR #1201 (BZ 70397).
+     [Boris Pisarcik]
+
+  *) HTTP/3 is served from the first virtual host defined that matches,
+     as mod_ssl does for HTTPS. Before, the last one was used, so a name
+     that matched no host got a different certificate and virtual host
+     over HTTP/3 than over HTTP/1.1 and HTTP/2.
+
+  *) httpd starts with a warning, without HTTP/3, when the module is
+     loaded and no host has h3 in Protocols. Before, it did not start,
+     and a reload into such a configuration stopped the running server.
+     A reload that removes h3 closes the QUIC port. (BZ 70367)
+
+  *) A graceful restart or stop no longer waits for the idle timeout of
+     an idle HTTP/3 connection: the final GOAWAY, the grace period and
+     the rapid close now apply when draining too.
+     From httpd trunk (8cef35750f, #941).
+     [Michiel W. Beijen]
+
 v0.0.81 (2026-12-18)
 --------------------
   *) SECURITY: :authority takes precedence over the Host field, as RFC
