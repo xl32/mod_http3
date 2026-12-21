@@ -1,0 +1,87 @@
+# mod_http3 in httpd trunk: what this fork took
+
+mod_http3 lives in Apache httpd trunk under `modules/http3` since #888
+(2026-10-30). This table maps every trunk change and PR to where it is in
+this fork (version tag, commit, branch), and says why one was not taken.
+
+Checked against trunk `60e80748cb` (2026-12-17) and this fork at `v0.0.81`.
+PR numbers are apache/httpd pull requests. "—" in the PR column means a
+commit pushed to trunk directly.
+
+Branches: every port is on `master`. Before v0.0.77 work went through
+feature branches, named where they exist. PRs we sent to Apache were made
+from branches of xl32/httpd, given as `httpd:<branch>`.
+
+## Taken
+
+| PR | Trunk commit | Change | Here | Version | Branch |
+|----|--------------|--------|------|---------|--------|
+| #888 | 926afa978d | GSoC code moved into trunk | base of the `trunk` branch | v0.0.70 | `trunk` |
+| #944 | 786eaab9e1 | Run the post_read_request hooks | 32c24afc97 | v0.0.75 | `fix/h3-stream-limit-idle-skip` |
+| #940 | 4176af7d93 | Keep the child's threads off the child pool | a6d09ffaa3; scratch pool per retry in afe9e391f4 | v0.0.76, v0.0.81 | `fix/h3-stream-limit-idle-skip`, `master` |
+| #942 | f4b5b1a5c8 | Send the final GOAWAY at once when the child stops | a815eccdde, without trunk's `final_goaway_sent` field | v0.0.76 | `fix/h3-stream-limit-idle-skip` |
+| #947 | 80a9294000 | Session allocator race, stuck graceful drain, blocked-stream spin. Ours, `httpd:h3-stability-fixes` | 0882a5c, dca480e, 870661a | v0.0.72 | `trunk-bugfixes` |
+| — | e332947e74 | Allocator mutex on the session pool | 0882a5c (same fix) | v0.0.72 | `trunk-bugfixes` |
+| #948 | c98b68c230 | HTTP/3 certificate from mod_ssl, selected by SNI. Ours, `httpd:h3-ssl-cert-inherit` | af68854dfe, ebaef8b3fc, edaf884 | v0.0.71 | `ssl-cert-inheritance` (vhost order: see Not taken yet) |
+| #951 | 68b246ec76 | QUIC transport on ngtcp2, with 0-RTT, GSO/GRO, SO_REUSEPORT buckets, parent socket, window autotuning. Ours, `httpd:h3-ngtcp2` | c7cf1e0 and the v0.0.72–v0.0.74 series; 3ba3f60e6b (= trunk 078473d715) | v0.0.72–v0.0.74, v0.0.77 | `ngtcp2-0rtt`, `h3-udp-gso`, `h3-flow-window`, `h3-reuseport`, `h3-bind-early` |
+| #993 (test) | 68d7f70f7f | test_h3_014_04: children exit cleanly over start/request/stop cycles | a803203a74 | v0.0.78 | `master` |
+| #1033 | 2fda7087d4 | Docs: connection migration, slowness, ngtcp2. Ours, `httpd:h3-docs` | 921f4609df | v0.0.78 | `master` |
+| #1036 | feedd4c4f2 | CONNECT crash, three lifetime bugs. Ours, `httpd:h3-sec-fixes` | f3fb57c159, e39a3c3fa8 | v0.0.78 | `master` |
+| #1058 | d4b067b214 | Request kept until its response is queued, reset requests not run, closed streams freed | 81383adf71 | v0.0.79 | `master` |
+| — | 0b9dee4116 | Free a request stream reset before its headers were read | 81383adf71 | v0.0.79 | `master` |
+| — | 756c340d54 | Stop reading a request stream the server rejects | 81383adf71 | v0.0.79 | `master` |
+| #1069 | 7f1a07f2a5 | Bind the QUIC socket to the Listen address | b12fa763c4 | v0.0.79 | `master` |
+| #1070 | 86dc86575f | IP-based virtual host by destination address | ef339681cd | v0.0.80 | `master` |
+| #985 | 1ed0ef2145 | Apply LimitRequestLine | c9ef4abd98 | v0.0.80 | `master` |
+| #1078 | b96ce24437 | Answer ap_ssl_var_lookup() | 3b647ec4c7 | v0.0.80 | `master` |
+| — | 19a3fec5bd | Fix slow downloads with the ngtcp2 backend (ngtcp2 part) | cb2a7e318f | v0.0.80 | `master` |
+| — | 397f748301 | Don't abandon responses only waiting their turn | ab3120844f | v0.0.80 | `master` |
+| — | d32392b2a8 | Reset the stream of a response that is given up on | 25be18d745 | v0.0.80 | `master` |
+| — | 4af1bdb4cb | Refuse connections turned away at graceful stop or H3MaxConnections | 30f7411fac | v0.0.81 | `master` |
+| — | 5c58daaf2d | Keep QPACK inserts ahead of the header blocks using them | 96b07404f5 | v0.0.81 | `master` |
+| — | 8b6d599495 | Wake the event thread with at most one datagram outstanding | 6edc4c8895 | v0.0.81 | `master` |
+| #1273 (open) | — | `:authority` takes precedence over Host | 4526e7a2b3 | v0.0.81 | `master` |
+| #1242 (open) | — | Request body and TLS environment kept across internal redirects | cc08a76650 | v0.0.81 | `master` |
+
+## Skipped on purpose
+
+| PR | Trunk commit | Change | Why not |
+|----|--------------|--------|---------|
+| #935 (OpenSSL part) | 749267d812 | `SSL_CTX_set_domain_flags()` | Only for OpenSSL's own QUIC stack. This fork runs ngtcp2, with OpenSSL only for TLS. The event pump budget from the same PR is under Not taken yet. |
+| #938 | b6c1863799 | Build against nghttp3 older than 1.16 | Our packages require nghttp3 1.18 or newer, which has `nghttp3_conn_is_drained2()`. |
+| #939 | 1f90411090 | Do not ask for the write state of a concluded stream | A workaround for OpenSSL < 3.5.7 `SSL_get_stream_write_state()`. That function belongs to the OpenSSL QUIC transport, which this fork does not have. |
+| #940 (`listen_stop_cleanup`) | 4176af7d93 | Pre-cleanup that stops the listener of a draining child | a6d09ffaa3 stops the threads from a pre-cleanup of the child pool in every case, which covers the draining child too. |
+| #941 (part 1) | 8cef35750f | `SSL_SHUTDOWN_FLAG_NO_STREAM_FLUSH` on rapid shutdown | OpenSSL QUIC transport only. ngtcp2 closes without waiting for stream acknowledgements. Part 2 is under Not taken yet. |
+| #942 (`final_goaway_sent`) | f4b5b1a5c8 | Session field that records the final GOAWAY | a815eccdde calls `nghttp3_conn_shutdown()` once, when the stop deadline is set, so no new field is needed. |
+| #993 (module part) | 68d7f70f7f | Free each stream's `qstream` in session destroy; detached port acquirer thread | With ngtcp2, `h3q_conn_free()` already frees every stream of the connection. Our port acquirer is joined on child stop, which needs no running flag. |
+| #1015 | 2692c8d26c | Remove a duplicate allocator mutex | The duplicate came from merging #993 and #947 in trunk. `h3_locked_pool_create()` here creates one. |
+| — | 37ded928c3 | Unique `c->id` per worker (cgid PID collision) | Not needed here: this fork has set `c->id` from `h3_conn_id_seq` since v0.0.17. |
+| — | 23e60ffb7e | Build with `--enable-maintainer-mode` on macOS | Fixes duplicate typedefs that clang on macOS rejects under httpd's autoconf maintainer flags. We build with CMake on Linux and Windows. |
+| — | 19a3fec5bd (OpenSSL part) | The OpenSSL QUIC backend half of the download fix | OpenSSL QUIC transport only. |
+| #1038, #1074, #1043, #1205 | 44147d98a4, 477078fb3b, 0d64b6d3ea, 48091f319c | OpenSSL QUIC as a second transport (`--with-http3-quic=openssl`) and its fixes | ngtcp2 only. Trunk's own `h3q.h` says the OpenSSL backend has no 0-RTT, no stateless reset or Retry secret, no window autotuning cap and no connection ID routing. Our SO_REUSEPORT buckets rely on that routing. |
+| #1068 | c94c5c0740 | Static build of the QUIC transport sources | httpd autoconf `--enable-http3=static` only. We build a DSO with CMake. |
+| #1213 | a3ce0c8baf | Module headers in `make depend` | httpd autoconf build only. |
+| #943, #945, #1012, #1035, #1122, #1148, #1195, #1212, 13fb488290, c5f5280767 | — | Trunk tests, CI and the connection migration notes | Written for the httpd test tree and CI. This fork keeps its own suite in `test/` and its own interop CI, and ports a trunk test together with the fix it covers. #1012 documents migration, which we cover in v0.0.78 (921f4609df). |
+| — | 3720c587c4, a0b1a1ffc7 | `modules/http3/README.md` | Describes building inside the httpd tree. This fork has its own README and `docs/`. |
+| #1093 (open) | — | CI: verify the HTTP/3 dependency source archives | httpd CI only. Our packages verify their sources in their own build. |
+| #1244 (closed) | — | Request body spooling, first version | Replaced by #1246, see Not taken yet. |
+| #1278 (open) | — | Reject a Host that differs from `:authority` with 400 | Competes with #1273, which we shipped: `:authority` wins and the client's Host is kept in `H3_ORIGINAL_HOST`, the same lenient behaviour as mod_http2. |
+| #1099 (closed) | — | Worker races and QPACK encoder desync | Closed without merging, and none of it is needed here. QPACK ordering: fixed by 5c58daaf2d (v0.0.81). Hash snapshots: every `session->streams` walk runs on the event thread under the session lock, none nested, and `drain_ready_streams()` already snapshots. Response headers from `r->pool`: a request goes to a worker only once its body is complete, so the event thread no longer allocates from `h3s->pool` by then. Atomic `aborted`/`ngh3_dead`: no behaviour change. `H3QpackEncoderTableCapacity`: a workaround for the ordering bug. Its note about clearing the wakeup flag before draining runs the other way from 8b6d599495: done like that, the flag can stay set with nothing queued, and no wakeup is sent again. |
+| #1072 (closed) | — | `__NR_bpf` fallback for old kernel headers | Rejected in Apache: build against headers that have the feature. Our oldest target, el7, has `__NR_bpf` in its kernel headers (RHEL 7 backported it), and arm64 builds start at el8. |
+| #1073 (closed) | — | `H3Engine On\|Off` (BZ 70367) | Directive not taken: `Protocols h3` already turns HTTP/3 on per virtual host. The problem behind it is under Not taken yet. |
+| #949 (closed) | — | QUIC socket bound in the parent, one SO_REUSEPORT socket per bucket. Ours, `httpd:h3-parent-socket` | Nothing to take: closed because it went into trunk as part of #951. Here since v0.0.72 (ec8ed19, df4a504). |
+
+## Not taken yet
+
+Items that are neither ported nor ruled out.
+
+| PR | Trunk commit | Change | Notes |
+|----|--------------|--------|-------|
+| #948 (vhost order) | c98b68c230 | HTTP/3 served from the first-defined SSL virtual host, mod_ssl's default | Our own `httpd:h3-ssl-cert-inherit` 5e3610e759, never ported back. httpd keeps virtual hosts in reverse order of definition, so `find_h3_server()` and `h3_post_config()` here take the last-defined vhost. Clients without SNI, or with a name no vhost matches, then get the wrong certificate. |
+| #888 (GSoC) | 926afa978d | Non-fatal `nghttp3_conn_read_stream()` errors stop that stream (`skip_ngh3_read`) instead of closing the connection | Here, any read error closes the whole connection. |
+| #1201 (open) | — | Join split `Cookie` fields with `; ` (RFC 9114 4.2.1), with LimitRequestFieldSize on the result | This fork does not join them, so an application sees only one crumb (BZ 70397). |
+| #941 (part 2) | 8cef35750f | Grace deadline and rapid close when draining, not only when stopping | In a graceful restart, an idle HTTP/3 connection here waits for H3IdleTimeout before the old child can exit. |
+| #935 (pump part) | 749267d812 | Event thread runs up to 32 packet-read rounds per wakeup (`H3_PUMP_BUDGET`) and reads again after every 8 sessions | Performance only. Benchmark before taking it. |
+| #888 (GSoC) | 926afa978d | Handshake failures with `err=0xc` (client closed) logged at debug instead of error | Less log noise. Minor. |
+| #1073 (problem only) | — | httpd refuses to start when the module is loaded and no virtual host has `h3` in Protocols (`h3_config.c` returns HTTP_INTERNAL_SERVER_ERROR) | Trunk does the same. With the packages, removing `h3` from every vhost while `20-h3.conf` still loads the module stops httpd. A warning and `return OK` fixes it with no new directive. |
+| #1246 (open) | — | Spool request bodies above H3RequestBodySpoolSize to a temp file (BZ 70412) | 434 lines, new directive. Wait for review in Apache. |
