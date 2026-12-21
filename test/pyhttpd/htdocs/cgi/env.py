@@ -16,6 +16,7 @@ def main():
         "ssl_cipher_algkeysize": os.environ.get("SSL_CIPHER_ALGKEYSIZE", ""),
         "ssl_cipher_export": os.environ.get("SSL_CIPHER_EXPORT", ""),
         "ssl_session_resumed": os.environ.get("SSL_SESSION_RESUMED", ""),
+        "http_cookie": os.environ.get("HTTP_COOKIE"),
     }
 
     print("Content-Type: application/json")
