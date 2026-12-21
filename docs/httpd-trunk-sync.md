@@ -22,7 +22,8 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | #942 | f4b5b1a5c8 | Send the final GOAWAY at once when the child stops | a815eccdde, without trunk's `final_goaway_sent` field | v0.0.76 | `fix/h3-stream-limit-idle-skip` |
 | #947 | 80a9294000 | Session allocator race, stuck graceful drain, blocked-stream spin. Ours, `httpd:h3-stability-fixes` | 0882a5c, dca480e, 870661a | v0.0.72 | `trunk-bugfixes` |
 | — | e332947e74 | Allocator mutex on the session pool | 0882a5c (same fix) | v0.0.72 | `trunk-bugfixes` |
-| #948 | c98b68c230 | HTTP/3 certificate from mod_ssl, selected by SNI. Ours, `httpd:h3-ssl-cert-inherit` | af68854dfe, ebaef8b3fc, edaf884 | v0.0.71 | `ssl-cert-inheritance` (vhost order: see Not taken yet) |
+| #948 | c98b68c230 | HTTP/3 certificate from mod_ssl, selected by SNI. Ours, `httpd:h3-ssl-cert-inherit` | af68854dfe, ebaef8b3fc, edaf884 | v0.0.71 | `ssl-cert-inheritance`  |
+| #948 (vhost order) | c98b68c230 | HTTP/3 served from the first-defined SSL virtual host, mod_ssl's default. Ours, `httpd:h3-ssl-cert-inherit` 5e3610e759 | "Serve HTTP/3 from the first virtual host defined" | unreleased | `master` |
 | #951 | 68b246ec76 | QUIC transport on ngtcp2, with 0-RTT, GSO/GRO, SO_REUSEPORT buckets, parent socket, window autotuning. Ours, `httpd:h3-ngtcp2` | c7cf1e0 and the v0.0.72–v0.0.74 series; 3ba3f60e6b (= trunk 078473d715) | v0.0.72–v0.0.74, v0.0.77 | `ngtcp2-0rtt`, `h3-udp-gso`, `h3-flow-window`, `h3-reuseport`, `h3-bind-early` |
 | #993 (test) | 68d7f70f7f | test_h3_014_04: children exit cleanly over start/request/stop cycles | a803203a74 | v0.0.78 | `master` |
 | #1033 | 2fda7087d4 | Docs: connection migration, slowness, ngtcp2. Ours, `httpd:h3-docs` | 921f4609df | v0.0.78 | `master` |
@@ -77,7 +78,6 @@ Items that are neither ported nor ruled out.
 
 | PR | Trunk commit | Change | Notes |
 |----|--------------|--------|-------|
-| #948 (vhost order) | c98b68c230 | HTTP/3 served from the first-defined SSL virtual host, mod_ssl's default | Our own `httpd:h3-ssl-cert-inherit` 5e3610e759, never ported back. httpd keeps virtual hosts in reverse order of definition, so `find_h3_server()` and `h3_post_config()` here take the last-defined vhost. Clients without SNI, or with a name no vhost matches, then get the wrong certificate. |
 | #888 (GSoC) | 926afa978d | Non-fatal `nghttp3_conn_read_stream()` errors stop that stream (`skip_ngh3_read`) instead of closing the connection | Here, any read error closes the whole connection. |
 | #1201 (open) | — | Join split `Cookie` fields with `; ` (RFC 9114 4.2.1), with LimitRequestFieldSize on the result | This fork does not join them, so an application sees only one crumb (BZ 70397). |
 | #941 (part 2) | 8cef35750f | Grace deadline and rapid close when draining, not only when stopping | In a graceful restart, an idle HTTP/3 connection here waits for H3IdleTimeout before the old child can exit. |

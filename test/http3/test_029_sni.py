@@ -30,11 +30,11 @@ class TestSni:
         conf.install()
         assert env.apache_restart() == 0
 
-    def _subject(self, env, host):
+    def _subject(self, env, host, http1=False):
         url = env.mkurl("https", host, "/index.html")
-        r = env.curl_get(url, options=["--http3-only", "-k", "-v"])
+        r = env.curl_get(url, options=["--http1.1" if http1 else "--http3-only", "-k", "-v"])
         assert r.exit_code == 0, r.stderr + r.stdout
-        assert r.response["protocol"] == "HTTP/3"
+        assert r.response["protocol"] == ("HTTP/1.1" if http1 else "HTTP/3")
         lines = [l for l in r.stderr.splitlines() if "subject:" in l]
         assert lines, r.stderr
         return lines[0]
@@ -50,5 +50,11 @@ class TestSni:
         assert self._subject(env, "a.wild") == self._subject(env, "test1")
 
     def test_004_wildcard_does_not_match_the_bare_domain(self, env):
-        """*.wild.<tld> does not match wild.<tld>, as in httpd, so it falls back to the listener default."""
-        assert self._subject(env, "wild") != self._subject(env, "test1")
+        """*.wild.<tld> does not match wild.<tld>: HTTP/3 serves what mod_ssl serves for it."""
+        assert self._subject(env, "wild") == self._subject(env, "wild", http1=True)
+
+    def test_005_unmatched_name_gets_the_first_host_defined(self, env):
+        """A name no host has gets the first virtual host defined, mod_ssl's default, not the last."""
+        subject = self._subject(env, "nohost")
+        assert subject == self._subject(env, "nohost", http1=True)
+        assert f"test2.{env.http_tld}" not in subject
