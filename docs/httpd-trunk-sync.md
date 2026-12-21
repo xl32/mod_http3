@@ -45,7 +45,7 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | #1242 (open) | — | Request body and TLS environment kept across internal redirects | cc08a76650 | v0.0.81 | `master` |
 | #941 (part 2) | 8cef35750f | Grace deadline, final GOAWAY and rapid close when draining, not only when stopping | "Apply the stop grace period and rapid close when draining too", with the new test_041 | v0.0.82 | `master` |
 | #1201 (open) | — | Split `Cookie` fields joined with `; ` (RFC 9114 4.2.1), LimitRequestFieldSize on the result (BZ 70397) | "Preserve split Cookie fields", tests as test_040 | v0.0.82 | `master` |
-| #1073 (problem only) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Sent to Apache from `httpd:h3-no-h3-host` | v0.0.82 | `master` |
+| #1285 (open; problem of #1073) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Our PR #1285, from `httpd:h3-no-h3-host` | v0.0.82 | `master` |
 
 ## Skipped on purpose
 
