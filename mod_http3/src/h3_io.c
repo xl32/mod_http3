@@ -465,14 +465,17 @@ static int service_session_pass_inner(h3_io_t* io, h3_session* session)
 
     if (io->draining || !io->thread_running)
     {
-        int stopping = !io->thread_running && !session->goaway_deadline;
+        /* A graceful stop or restart only sets draining: treat it as a stop too,
+         * or a peer that went away with a stream open holds the child until
+         * its idle timeout. */
+        int stopping = (!io->thread_running || io->draining) && !session->goaway_deadline;
         apr_thread_mutex_lock(session->lock);
         if (!session->goaway_sent)
         {
             nghttp3_conn_submit_shutdown_notice(session->ngh3);
         }
         /* nghttp3 reports a connection drained only after the final GOAWAY,
-         * so send it as soon as the child stops: an idle connection then
+         * so send it as soon as the child stops or drains: an idle connection then
          * closes at once instead of waiting out the grace period. */
         if (stopping)
         {
