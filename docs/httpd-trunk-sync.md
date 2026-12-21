@@ -43,6 +43,9 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | — | 8b6d599495 | Wake the event thread with at most one datagram outstanding | 6edc4c8895 | v0.0.81 | `master` |
 | #1273 (open) | — | `:authority` takes precedence over Host | 4526e7a2b3 | v0.0.81 | `master` |
 | #1242 (open) | — | Request body and TLS environment kept across internal redirects | cc08a76650 | v0.0.81 | `master` |
+| #941 (part 2) | 8cef35750f | Grace deadline, final GOAWAY and rapid close when draining, not only when stopping | "Apply the stop grace period and rapid close when draining too", with the new test_041 | unreleased | `master` |
+| #1201 (open) | — | Split `Cookie` fields joined with `; ` (RFC 9114 4.2.1), LimitRequestFieldSize on the result (BZ 70397) | "Preserve split Cookie fields", tests as test_040 | unreleased | `master` |
+| #1073 (problem only) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Sent to Apache from `httpd:h3-no-h3-host` | unreleased | `master` |
 
 ## Skipped on purpose
 
@@ -51,6 +54,7 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | #935 (OpenSSL part) | 749267d812 | `SSL_CTX_set_domain_flags()` | Only for OpenSSL's own QUIC stack. This fork runs ngtcp2, with OpenSSL only for TLS. The event pump budget from the same PR is under Not taken yet. |
 | #938 | b6c1863799 | Build against nghttp3 older than 1.16 | Our packages require nghttp3 1.18 or newer, which has `nghttp3_conn_is_drained2()`. |
 | #939 | 1f90411090 | Do not ask for the write state of a concluded stream | A workaround for OpenSSL < 3.5.7 `SSL_get_stream_write_state()`. That function belongs to the OpenSSL QUIC transport, which this fork does not have. |
+| #888 (GSoC, `skip_ngh3_read`) | 926afa978d | Keep the connection after a "non-fatal" `nghttp3_conn_read_stream()` error and stop reading that stream | Wrong for us. `nghttp3_err_is_fatal()` flags only errors below -900, so this keeps connections after QPACK decompression failures (-401) and H3 frame errors (-601), which RFC 9114 and RFC 9204 make connection errors. nghttp3 documents any negative return as a connection error after which only `nghttp3_conn_del` is safe. The skipped bytes are never reported as consumed, so flow-control credit is not returned. The real stream-level errors, `NGHTTP3_ERR_MALFORMED_HTTP_HEADER` and `_MESSAGING`, are already handled per stream here (`is_malformed_request_error`, since v0.0.62). |
 | #940 (`listen_stop_cleanup`) | 4176af7d93 | Pre-cleanup that stops the listener of a draining child | a6d09ffaa3 stops the threads from a pre-cleanup of the child pool in every case, which covers the draining child too. |
 | #941 (part 1) | 8cef35750f | `SSL_SHUTDOWN_FLAG_NO_STREAM_FLUSH` on rapid shutdown | OpenSSL QUIC transport only. ngtcp2 closes without waiting for stream acknowledgements. Part 2 is under Not taken yet. |
 | #942 (`final_goaway_sent`) | f4b5b1a5c8 | Session field that records the final GOAWAY | a815eccdde calls `nghttp3_conn_shutdown()` once, when the stop deadline is set, so no new field is needed. |
@@ -78,10 +82,6 @@ Items that are neither ported nor ruled out.
 
 | PR | Trunk commit | Change | Notes |
 |----|--------------|--------|-------|
-| #888 (GSoC) | 926afa978d | Non-fatal `nghttp3_conn_read_stream()` errors stop that stream (`skip_ngh3_read`) instead of closing the connection | Here, any read error closes the whole connection. |
-| #1201 (open) | — | Join split `Cookie` fields with `; ` (RFC 9114 4.2.1), with LimitRequestFieldSize on the result | This fork does not join them, so an application sees only one crumb (BZ 70397). |
-| #941 (part 2) | 8cef35750f | Grace deadline and rapid close when draining, not only when stopping | In a graceful restart, an idle HTTP/3 connection here waits for H3IdleTimeout before the old child can exit. |
 | #935 (pump part) | 749267d812 | Event thread runs up to 32 packet-read rounds per wakeup (`H3_PUMP_BUDGET`) and reads again after every 8 sessions | Performance only. Benchmark before taking it. |
 | #888 (GSoC) | 926afa978d | Handshake failures with `err=0xc` (client closed) logged at debug instead of error | Less log noise. Minor. |
-| #1073 (problem only) | — | httpd refuses to start when the module is loaded and no virtual host has `h3` in Protocols (`h3_config.c` returns HTTP_INTERNAL_SERVER_ERROR) | Trunk does the same. With the packages, removing `h3` from every vhost while `20-h3.conf` still loads the module stops httpd. A warning and `return OK` fixes it with no new directive. |
 | #1246 (open) | — | Spool request bodies above H3RequestBodySpoolSize to a temp file (BZ 70412) | 434 lines, new directive. Wait for review in Apache. |
