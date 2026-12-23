@@ -2,7 +2,7 @@ import re
 
 from .env import H3Conf
 
-WARNING = r".*\[http3:warn\].*no host has h3 in Protocols"
+NOTICE = r".*\[http3:notice\].*no host has h3 in Protocols"
 
 
 class TestStartup:
@@ -20,8 +20,8 @@ class TestStartup:
         finally:
             env._httpd_base_conf = base
         assert env.apache_restart() == 0
-        assert env.httpd_error_log.scan_recent(re.compile(WARNING), timeout=5)
-        env.httpd_error_log.ignore_recent(matches=[WARNING])
+        assert env.httpd_error_log.scan_recent(re.compile(NOTICE), timeout=5)
+        env.httpd_error_log.ignore_recent(matches=[NOTICE])
         assert env.wait_udp_port(env.https_port, in_use=False)
         r = env.curl_get(env.mkurl("https", "test1", "/index.html"), options=["-k"])
         assert r.exit_code == 0, r.stderr + r.stdout
@@ -36,7 +36,7 @@ class TestStartup:
         conf.end_vhost()
         conf.install()
         assert env.apache_fail() == 0
-        error = r".*no host serves HTTP/3: add h3 to Protocols"
+        error = r".*no host can serve HTTP/3"
         assert env.httpd_error_log.scan_recent(re.compile(error), timeout=5)
         env.httpd_error_log.ignore_recent(matches=[error])
 
@@ -47,4 +47,4 @@ class TestStartup:
         env.rewrite_test_conf("Protocols h3 http/1.1", "Protocols http/1.1")
         assert env.apache_reload() == 0
         assert env.wait_udp_port(env.https_port, in_use=False, timeout=10)
-        env.httpd_error_log.ignore_recent(matches=[WARNING])
+        env.httpd_error_log.ignore_recent(matches=[NOTICE])

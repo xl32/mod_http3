@@ -371,8 +371,11 @@ h3_post_config: pid=[PID] h3_port=443 mpm=event threaded=1 forked=2 max_threads=
 h3_child_init
 worker_thread_main
 
+# Module loaded, no host with h3 in Protocols (httpd starts without HTTP/3)
+mod_http3: no host has h3 in Protocols; HTTP/3 is off
+
 # Errors
-mod_http3: no host serves HTTP/3: add h3 to Protocols on a host with SSLEngine on
+mod_http3: no host can serve HTTP/3: a host with h3 in Protocols needs SSLEngine on and a certificate
 mod_http3: loading certificate /path/to/cert with key /path/to/key failed: ...
 ```
 
