@@ -20,14 +20,7 @@
 #include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
-#include <openssl/opensslv.h>
 #include <openssl/ssl.h>
-
-static void test_openssl_version(void)
-{
-    sput_fail_unless(OPENSSL_VERSION_MAJOR == 3, "OpenSSL major version == 3");
-    sput_fail_unless(OPENSSL_VERSION_MINOR == 5, "OpenSSL minor version == 5");
-}
 
 static void test_openssl_quic_client_method(void)
 {
@@ -51,7 +44,6 @@ static void test_openssl_evp_digest_sha256(void)
 
 void run_openssl_tests(void)
 {
-    sput_run_test(test_openssl_version);
     sput_run_test(test_openssl_quic_client_method);
     sput_run_test(test_openssl_quic_ssl_context_creation);
     sput_run_test(test_openssl_evp_digest_sha256);

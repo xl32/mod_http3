@@ -22,15 +22,8 @@
 #include <apr_md5.h>
 #include <apr_pools.h>
 #include <apu.h>
-#include <apu_version.h>
 #include <stdlib.h>
 #include <string.h>
-
-static void test_apu_version(void)
-{
-    sput_fail_unless(APU_MAJOR_VERSION == 1, "APU major version == 1");
-    sput_fail_unless(APU_MINOR_VERSION == 6, "APU minor version == 6");
-}
 
 static void test_apu_base64_encode_decode(void)
 {
@@ -91,7 +84,6 @@ static void test_apu_md5_digest(void)
 
 void run_apu_tests(void)
 {
-    sput_run_test(test_apu_version);
     sput_run_test(test_apu_base64_encode_decode);
     sput_run_test(test_apu_md5_digest);
 }

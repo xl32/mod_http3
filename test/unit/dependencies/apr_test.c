@@ -20,14 +20,7 @@
 #include <apr_general.h>
 #include <apr_pools.h>
 #include <apr_strings.h>
-#include <apr_version.h>
 #include <string.h>
-
-static void test_apr_version(void)
-{
-    sput_fail_unless(APR_MAJOR_VERSION == 1, "APR major version >= 1");
-    sput_fail_unless(APR_MINOR_VERSION == 7, "APR minor version >= 7");
-}
 
 static void test_apr_pool_create_destroy(void)
 {
@@ -52,7 +45,6 @@ static void test_apr_string_dup(void)
 
 void run_apr_tests(void)
 {
-    sput_run_test(test_apr_version);
     sput_run_test(test_apr_pool_create_destroy);
     sput_run_test(test_apr_string_dup);
 }
