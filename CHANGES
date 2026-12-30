@@ -3,6 +3,34 @@ mod_http3 changes
 Changes are listed most recent first.
 Security-related entries always appear at the top of their release block.
 
+v0.0.83 (2026-12-30)
+--------------------
+  *) SECURITY: A cancelled request counts towards H3MaxConcurrentStreams
+     until its handler is done. Before, a client could cancel requests and
+     send new ones without limit: they kept all workers busy, held their
+     bodies in memory, and still ran after the connection was closed.
+     [Reported by Luca (Lawkss)]
+
+  *) SECURITY: A host with SSLVerifyClient require is not served over
+     HTTP/3. Before, it answered HTTP/3 requests without asking for a
+     client certificate. The error log has a warning, and a request that
+     reaches the host over another host's connection gets 421.
+     SSLVerifyClient in a location or directory, and SSLRequire, still do
+     not apply to HTTP/3: see "Client Certificates" in the documentation.
+
+  *) One connection runs at most half of H3MaxWorkers requests at a time,
+     32 by default, so that one client cannot keep all workers of a child
+     busy. Its other requests wait, oldest first.
+
+  *) A request worker is started whenever none is idle. Before, up to half
+     of H3MinWorkers requests waited for a busy worker, although the child
+     had not started all of H3MaxWorkers.
+
+  *) All response headers are sent. Before, those after the 63rd were
+     dropped, among them Content-Security-Policy or Set-Cookie.
+     From httpd PR #1332.
+     [roaryxu]
+
 v0.0.82 (2026-12-21)
 --------------------
   *) Split Cookie fields are joined with "; " (RFC 9114 4.2.1). Before,
