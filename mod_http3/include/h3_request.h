@@ -45,8 +45,10 @@ conn_rec* h3_synth_conn(h3_session* session);
  * response, and submit it back to nghttp3.
  * @param session The owning session.
  * @param h3s     The stream (must have complete request headers + body).
+ * @return 0 if the connection already runs as many requests as it may, and
+ *         the stream has to wait for a later pass; 1 otherwise.
  */
-void h3_process_request(h3_session* session, h3_stream* h3s);
+int h3_process_request(h3_session* session, h3_stream* h3s);
 
 /**
  * Submit the final response headers to nghttp3 exactly once. The response body

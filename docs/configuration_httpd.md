@@ -60,6 +60,8 @@ If the program cannot load, the error log says `QUIC routing by connection ID is
 
 Maximum number of concurrent HTTP/3 streams (in-flight requests) per QUIC connection.
 
+Of these, one connection runs at most half of [`H3MaxWorkers`](#h3maxworkers) at a time, 32 by default, so that a single client cannot keep all workers of a child busy. The others wait, oldest first. A request the client cancels counts until its handler is done.
+
 ### H3MaxConnections
 
 **Syntax:** `H3MaxConnections n`
@@ -234,6 +236,8 @@ Request worker threads started per child process. HTTP/3 requests are dispatched
 **Default:** `64`
 
 Maximum request worker threads per child process. This caps how many HTTP/3 requests one child can process at once, independently of the MPM's own thread settings. A value below [`H3MinWorkers`](#h3minworkers) is raised to match it, with a warning.
+
+One connection gets at most half of these workers. If most requests come over a few connections, for example from a reverse proxy, raise the value.
 
 ### H3MaxWorkerIdleSeconds
 

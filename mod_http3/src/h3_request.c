@@ -526,7 +526,16 @@ static void* APR_THREAD_FUNC stream_worker(apr_thread_t* thd, void* data)
     return NULL;
 }
 
-void h3_process_request(h3_session* session, h3_stream* h3s)
+/* Requests one connection may have queued or in a worker. A cancelled stream gives its
+ * credit back while its worker still runs, so the stream limit alone does not bound them;
+ * and no more than half of the workers, or one client could keep them all from the others. */
+static apr_uint32_t max_running(const h3_server_conf* conf)
+{
+    apr_uint32_t half = conf->h3_max_workers > 1 ? conf->h3_max_workers / 2 : 1;
+    return half < conf->h3_max_concurrent_streams ? half : conf->h3_max_concurrent_streams;
+}
+
+int h3_process_request(h3_session* session, h3_stream* h3s)
 {
     CHECK(session);
     CHECK(h3s);
@@ -535,12 +544,11 @@ void h3_process_request(h3_session* session, h3_stream* h3s)
 
     /* Reserve before queuing: the event loop can revisit the session before the worker starts. */
     apr_thread_mutex_lock(session->lock);
-    /* A cancelled stream gives its credit back while its worker still runs, so the
-     * stream limit alone does not bound the work. One over it waits for a later pass. */
-    if (h3s->dispatched || session->running >= conf->h3_max_concurrent_streams)
+    if (h3s->dispatched || session->running >= max_running(conf))
     {
+        int handled = h3s->dispatched;
         apr_thread_mutex_unlock(session->lock);
-        return;
+        return handled;
     }
     h3s->dispatched = 1;
     session->running++;
@@ -556,7 +564,7 @@ void h3_process_request(h3_session* session, h3_stream* h3s)
             apr_allocator_destroy(c_alloc);
         }
         undo_dispatch(session, h3s);
-        return;
+        return 1;
     }
     apr_allocator_owner_set(c_alloc, cpool);
     apr_allocator_max_free_set(c_alloc, ap_max_mem_free);
@@ -592,4 +600,5 @@ void h3_process_request(h3_session* session, h3_stream* h3s)
         ap_log_error(APLOG_MARK, APLOG_ERR, 0, s, "apr_thread_pool_push failed");
         apr_pool_destroy(cpool);
     }
+    return 1;
 }

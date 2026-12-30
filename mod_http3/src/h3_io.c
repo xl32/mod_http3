@@ -451,6 +451,13 @@ int service_session_pass(h3_io_t* io, h3_session* session)
     return rv;
 }
 
+static int by_stream_id(const void* a, const void* b)
+{
+    int64_t x = (*(h3_stream* const*)a)->stream_id;
+    int64_t y = (*(h3_stream* const*)b)->stream_id;
+    return (x > y) - (x < y);
+}
+
 static int service_session_pass_inner(h3_io_t* io, h3_session* session)
 {
     CHECK(io);
@@ -560,6 +567,11 @@ static int service_session_pass_inner(h3_io_t* io, h3_session* session)
         return 0;
     }
 
+    /* Oldest first, or a request over the limit of its connection could be passed over forever. */
+    if (completed->nelts > 1)
+    {
+        qsort(completed->elts, (size_t)completed->nelts, (size_t)completed->elt_size, by_stream_id);
+    }
     for (int i = 0; i < completed->nelts; i++)
     {
         h3_stream* h3s = ((h3_stream**)completed->elts)[i];
@@ -568,7 +580,10 @@ static int service_session_pass_inner(h3_io_t* io, h3_session* session)
         {
             continue;
         }
-        h3_process_request(session, h3s);
+        if (!h3_process_request(session, h3s))
+        {
+            break; /* a worker done in this moment must not let a later one in first */
+        }
     }
 
     int completed_count = completed->nelts;
