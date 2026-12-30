@@ -67,10 +67,10 @@ int h3_hook_ssl_conn_is_ssl(conn_rec* c);
 const char* h3_hook_ssl_var_lookup(apr_pool_t* p, server_rec* s, conn_rec* c, request_rec* r, const char* name);
 
 /**
- * ap_hook_post_read_request. No-op for H3; reserved for future
- * per-request initialisation. Always returns OK.
- * @param r The request (unused).
- * @return OK.
+ * ap_hook_post_read_request. Sets the protocol of an H3 request, and refuses
+ * one for a host with SSLVerifyClient require.
+ * @param r The request.
+ * @return OK, HTTP_MISDIRECTED_REQUEST, or DECLINED for a non-H3 request.
  */
 int h3_hook_post_read_request(request_rec* r);
 

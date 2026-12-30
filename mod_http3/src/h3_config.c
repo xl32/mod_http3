@@ -614,6 +614,23 @@ int h3_ssl_add_cert_files(server_rec* s, apr_pool_t* p, apr_array_header_t* cert
     return DECLINED;
 }
 
+int h3_ssl_init_server(server_rec* s, apr_pool_t* p, int is_proxy, SSL_CTX* ctx)
+{
+    if (is_proxy || !(SSL_CTX_get_verify_mode(ctx) & SSL_VERIFY_FAIL_IF_NO_PEER_CERT))
+    {
+        return OK;
+    }
+    h3_server_conf* conf = ap_get_module_config(s->module_config, &http3_module);
+    conf->client_cert_required = 1;
+    if (conf->ssl_ctx)
+    {
+        ap_log_error(APLOG_MARK, APLOG_WARNING, 0, s, "mod_http3: this host has SSLVerifyClient require, which HTTP/3 does not support; it is not served over HTTP/3");
+        apr_pool_cleanup_run(p, conf->ssl_ctx, ssl_ctx_cleanup);
+        conf->ssl_ctx = NULL;
+    }
+    return OK;
+}
+
 /** One HTTP/3 host name and the TLS context that carries its certificate. */
 typedef struct
 {
@@ -782,17 +799,27 @@ int h3_post_config(apr_pool_t* p, apr_pool_t* plog H3_UNUSED, apr_pool_t* ptemp,
     if (!conf)
     {
         int asked = 0;
-        for (server_rec* vs = s; vs && !asked; vs = vs->next)
+        int refused = 0;
+        for (server_rec* vs = s; vs; vs = vs->next)
         {
-            asked = ap_is_allowed_protocol(NULL, NULL, vs, "h3");
+            if (ap_is_allowed_protocol(NULL, NULL, vs, "h3"))
+            {
+                const h3_server_conf* vc = ap_get_module_config(vs->module_config, &http3_module);
+                asked = 1;
+                refused |= vc->client_cert_required;
+            }
         }
-        if (asked)
+        if (asked && !refused)
         {
             ap_log_error(APLOG_MARK, APLOG_ERR, 0, s, "mod_http3: no host can serve HTTP/3: a host with h3 in Protocols needs SSLEngine on and a certificate");
             return HTTP_INTERNAL_SERVER_ERROR;
         }
-        /* Loaded with h3 in no Protocols: start without HTTP/3, as mod_http2 does without h2. */
-        ap_log_error(APLOG_MARK, APLOG_NOTICE, 0, s, APLOGNO() "mod_http3: no host has h3 in Protocols; HTTP/3 is off");
+        /* Loaded with h3 in no Protocols: start without HTTP/3, as mod_http2 does without h2.
+         * A host refused for its client certificates has logged a warning, and must not stop httpd. */
+        if (!asked)
+        {
+            ap_log_error(APLOG_MARK, APLOG_NOTICE, 0, s, APLOGNO() "mod_http3: no host has h3 in Protocols; HTTP/3 is off");
+        }
     }
     else
     {

@@ -285,6 +285,20 @@ All HTTP/3 hosts on a port share one QUIC listener. The certificate is chosen by
 </VirtualHost>
 ```
 
+### Client Certificates
+
+HTTP/3 in this module cannot ask for a client certificate. A host with
+`SSLVerifyClient require` is therefore not served over HTTP/3, even with `h3`
+in its `Protocols`: the error log has a warning, no `Alt-Svc` is sent, and a
+request that reaches it over another host's HTTP/3 connection gets `421
+Misdirected Request`, so the client repeats it over TCP.
+
+mod_ssl skips its access checks for HTTP/3 requests, and this module cannot see
+those set for a part of a host. `SSLVerifyClient` in a `<Location>`,
+`<Directory>` or `.htaccess`, and `SSLRequire` anywhere, **do not protect
+anything over HTTP/3**. For such a host, leave `h3` out of `Protocols`, or use
+`Require ssl-verify-client`, which refuses HTTP/3 requests with 403.
+
 ### TLS Environment Variables
 
 mod_ssl does not manage HTTP/3 connections, so it publishes no TLS environment for them. The module supplies the following under the same names mod_ssl uses, so existing CGI scripts, `mod_rewrite` conditions and log formats keep working over HTTP/3:

@@ -174,6 +174,15 @@ int h3_hook_post_read_request(request_rec* r)
     }
     r->protocol = "HTTP/3.0";
     r->proto_num = HTTP_VERSION(3, 0);
+
+    /* The connection may be another host's. 421 sends the client to TCP, where mod_ssl asks for the
+     * certificate. Not again for the ErrorDocument of the refused request. */
+    const h3_server_conf* conf = ap_get_module_config(r->server->module_config, &http3_module);
+    if (conf->client_cert_required && ap_is_initial_req(r))
+    {
+        ap_log_rerror(APLOG_MARK, APLOG_INFO, 0, r, "mod_http3: host %s has SSLVerifyClient require, which HTTP/3 does not support; refusing the request", r->server->server_hostname);
+        return HTTP_MISDIRECTED_REQUEST;
+    }
     return OK;
 }
 

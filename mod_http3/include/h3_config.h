@@ -40,6 +40,8 @@ struct h3_server_conf
 
     /** QUIC TLS context, built from mod_ssl's certificate when the host lists h3 in Protocols. */
     struct ssl_ctx_st* ssl_ctx;
+    /** SSLVerifyClient require: HTTP/3 has no client certificate to check, so it must not serve this host. */
+    int client_cert_required;
 
     apr_port_t h3_port;
     /** Address the QUIC socket binds, chosen in post_config; NULL when HTTP/3 is not started. */
@@ -128,6 +130,19 @@ void* h3_merge_dir_config(apr_pool_t* p, void* base, void* add);
  * @return DECLINED, or HTTP_INTERNAL_SERVER_ERROR if the files do not load.
  */
 int h3_ssl_add_cert_files(server_rec* s, apr_pool_t* p, apr_array_header_t* cert_files, apr_array_header_t* key_files);
+
+/**
+ * mod_ssl's init_server hook: runs once mod_ssl has configured a host, after
+ * h3_ssl_add_cert_files(). Takes a host with SSLVerifyClient require off
+ * HTTP/3; h3_hook_post_read_request() refuses requests that still reach it
+ * over the connection of another host.
+ * @param s        The host being configured.
+ * @param p        Config pool; owns the QUIC TLS context.
+ * @param is_proxy Set for the context of backend connections, ignored.
+ * @param ctx      mod_ssl's context for the host.
+ * @return OK.
+ */
+int h3_ssl_init_server(server_rec* s, apr_pool_t* p, int is_proxy, struct ssl_ctx_st* ctx);
 
 /**
  * ap_post_config hook: fill in defaults on every vhost that serves HTTP/3;
