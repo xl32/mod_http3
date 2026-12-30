@@ -336,6 +336,22 @@ static void undo_dispatch(h3_session* session, h3_stream* h3s)
     apr_thread_mutex_unlock(session->lock);
 }
 
+static void* APR_THREAD_FUNC no_request(apr_thread_t* thd H3_UNUSED, void* data H3_UNUSED)
+{
+    return NULL;
+}
+
+/* The pool starts a thread only on a push that finds none idle, and a worker counts as idle
+ * until it has woken up. After a burst, requests can thus wait behind busy workers with none
+ * being started. So each worker looks for that first, and an empty task starts the next one. */
+static void start_missing_worker(apr_thread_pool_t* pool)
+{
+    if (apr_thread_pool_tasks_count(pool) > 0 && apr_thread_pool_idle_count(pool) == 0 && apr_thread_pool_threads_count(pool) < apr_thread_pool_thread_max_get(pool))
+    {
+        apr_thread_pool_top(pool, no_request, NULL, 0, NULL);
+    }
+}
+
 static void* APR_THREAD_FUNC stream_worker(apr_thread_t* thd, void* data)
 {
     h3_stream_task* task = data;
@@ -347,6 +363,7 @@ static void* APR_THREAD_FUNC stream_worker(apr_thread_t* thd, void* data)
 #if APR_HAS_THREADS
     c->current_thread = thd;
 #endif
+    start_missing_worker(child_h3_io->h3_worker_pool);
 
     request_rec* r = ap_create_request(c);
     if (!r)
