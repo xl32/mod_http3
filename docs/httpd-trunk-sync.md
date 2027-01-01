@@ -4,7 +4,8 @@ mod_http3 lives in Apache httpd trunk under `modules/http3` since #888
 (2026-10-30). This table maps every trunk change and PR to where it is in
 this fork (version tag, commit, branch), and says why one was not taken.
 
-Checked against trunk `3190db1267` (2026-12-30) and this fork at `v0.0.83`.
+Checked against trunk `003eac8a11` (2027-01-01) and this fork at `v0.0.83`.
+PR and review states are as of 2027-01-02.
 PR numbers are apache/httpd pull requests. "—" in the PR column means a
 commit pushed to trunk directly.
 
@@ -44,8 +45,8 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | #1273 (open) | — | `:authority` takes precedence over Host | 4526e7a2b3 | v0.0.81 | `master` |
 | #1242 (open) | — | Request body and TLS environment kept across internal redirects | cc08a76650 | v0.0.81 | `master` |
 | #941 (part 2) | 8cef35750f | Grace deadline, final GOAWAY and rapid close when draining, not only when stopping | "Apply the stop grace period and rapid close when draining too", with the new test_041 | v0.0.82 | `master` |
-| #1201 (open) | — | Split `Cookie` fields joined with `; ` (RFC 9114 4.2.1), LimitRequestFieldSize on the result (BZ 70397) | "Preserve split Cookie fields", tests as test_040 | v0.0.82 | `master` |
-| #1285 (open; problem of #1073) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Our PR #1285, from `httpd:h3-no-h3-host` | v0.0.82 | `master` |
+| #1201 (open, changes requested 2026-12-07) | — | Split `Cookie` fields joined with `; ` (RFC 9114 4.2.1), LimitRequestFieldSize on the result (BZ 70397) | "Preserve split Cookie fields", tests as test_040 | v0.0.82 | `master` |
+| #1285 (open, approved 2026-12-27; problem of #1073) | — | Start without HTTP/3, with a warning, when the module is loaded and no host has `h3` in Protocols; a reload that removes `h3` closes the QUIC port | "Start without HTTP/3 when no host has h3 in Protocols", tests as test_042. Our PR #1285, from `httpd:h3-no-h3-host` | v0.0.82 | `master` |
 | #1332 (open) | — | Send all response headers, not only the first 63 | "Send all response headers", tests as test_043 | v0.0.83 | `master` |
 | #1418 (open) | — | Count a request towards H3MaxConcurrentStreams until its worker is done. Ours, from `httpd:h3-running-requests` | "Count a request towards H3MaxConcurrentStreams until its worker is done", tests as test_114 | v0.0.83 | `master` |
 
@@ -75,7 +76,8 @@ from branches of xl32/httpd, given as `httpd:<branch>`.
 | #1278 (open) | — | Reject a Host that differs from `:authority` with 400 | Competes with #1273, which we shipped: `:authority` wins and the client's Host is kept in `H3_ORIGINAL_HOST`, the same lenient behaviour as mod_http2. |
 | #1323 (open) | — | Apply SSLVerifyClient and SSLRequire to HTTP/3 requests | A change to mod_ssl, which we do not ship. We take a host with `SSLVerifyClient require` off HTTP/3 ourselves (v0.0.83, tests as test_115); settings in a location stay open until mod_ssl has this. |
 | #1344 (open) | — | Apply SSLVHostSNIPolicy to HTTP/3 requests | Needs a new optional function in mod_ssl. |
-| #1346 (open) | — | Close the connection on an HTTP/3 connection error | Removes `skip_ngh3_read`, which we never took (above). |
+| #1346 (open) | — | Close the connection on an HTTP/3 connection error | Removes `skip_ngh3_read`, which we never took (above): we close the connection and run no request after such an error. Its `ngh3_dead` guards are worth copying: `drain_one_stream()` and `drain_ready_streams()` can still call `nghttp3_conn_close_stream()` and `nghttp3_conn_set_stream_user_data()` after one, when nghttp3 allows only `nghttp3_conn_del()`. |
+| #1434 (open) | — | Remove the remaining `strcpy()`, `strcat()` and `sprintf()` calls | Its only mod_http3 file is `h3q_ossl_addr.c`, of the OpenSSL QUIC transport. |
 | #1099 (closed) | — | Worker races and QPACK encoder desync | Closed without merging, and none of it is needed here. QPACK ordering: fixed by 5c58daaf2d (v0.0.81). Hash snapshots: every `session->streams` walk runs on the event thread under the session lock, none nested, and `drain_ready_streams()` already snapshots. Response headers from `r->pool`: a request goes to a worker only once its body is complete, so the event thread no longer allocates from `h3s->pool` by then. Atomic `aborted`/`ngh3_dead`: no behaviour change. `H3QpackEncoderTableCapacity`: a workaround for the ordering bug. Its note about clearing the wakeup flag before draining runs the other way from 8b6d599495: done like that, the flag can stay set with nothing queued, and no wakeup is sent again. |
 | #1072 (closed) | — | `__NR_bpf` fallback for old kernel headers | Rejected in Apache: build against headers that have the feature. Our oldest target, el7, has `__NR_bpf` in its kernel headers (RHEL 7 backported it), and arm64 builds start at el8. |
 | #1073 (closed) | — | `H3Engine On\|Off` (BZ 70367) | Directive not taken: `Protocols h3` already turns HTTP/3 on per virtual host. The problem behind it is under Not taken yet. |
@@ -89,12 +91,14 @@ Items that are neither ported nor ruled out.
 |----|--------------|--------|-------|
 | #935 (pump part) | 749267d812 | Event thread runs up to 32 packet-read rounds per wakeup (`H3_PUMP_BUDGET`) and reads again after every 8 sessions | Performance only. Benchmark before taking it. |
 | #888 (GSoC) | 926afa978d | Handshake failures with `err=0xc` (client closed) logged at debug instead of error | Less log noise. Minor. |
-| #1246 (open) | — | Spool request bodies above H3RequestBodySpoolSize to a temp file (BZ 70412) | 500 lines, new directive, by a committer; still changing on 2026-12-30. Wait for the merge. |
-| #1407 (open) | — | Reset the stream of a response that breaks off | We have the bug: a response cut short by its backend looks complete. No review yet. |
-| #1324 (open) | — | Apply LimitRequestBody | We have the bug; only H3MaxRequestBodySize applies. No review yet. |
-| #1345 (open) | — | Apply SSLProtocol and the TLS 1.3 SSLCipherSuite of the host | We have the bug. No review yet. |
-| #1406 (open) | — | Alt-Svc on proxied responses and after internal redirects (BZ 70427) | We have the bug: proxied responses carry no Alt-Svc. No review yet. |
-| #1404 (open) | — | Do not hold a response to H3StreamBufferSize per round trip (BZ 70426) | We have the bug: 1 MB takes 1.9 s at 100 ms. Allows 8 MB unacknowledged per stream, so look at memory first. No review yet. |
+| #1246 (open) | — | Spool request bodies above H3RequestBodySpoolSize to a temp file (BZ 70412) | 500 lines, new directive, by a committer. A tester found that proxied uploads above the limit failed with 502; fixed in the PR on 2026-12-30. No formal review yet. Wait for the merge. |
+| #1407 (open) | — | Reset the stream of a response that breaks off | We have the bug: a response cut short by its backend looks complete. No review yet. Port next. |
+| #1324 (open) | — | Apply LimitRequestBody | We have the bug; only H3MaxRequestBodySize applies. Take the `h3_filter.c` part; the rest is for HTTP/2 on trunk. No review yet. Port next. |
+| #1345 (open) | — | Apply SSLProtocol and the TLS 1.3 SSLCipherSuite of the host | We have the bug. Uses mod_ssl's `init_server` hook, which we have since v0.0.83. No review yet. Port next. |
+| #1406 (open) | — | Alt-Svc on proxied responses and after internal redirects (BZ 70427) | We have the bug: proxied responses carry no Alt-Svc, nor do those after an internal redirect, such as a rewrite in `.htaccess`. No review yet. Port next. |
+| #1404 (open) | — | Do not hold a response to H3StreamBufferSize per round trip (BZ 70426) | We have the bug: 1 MB takes 1.9 s at 100 ms. Allows 8 MB unacknowledged per stream, so look at memory first. Also fixes a response cut off when its handler pauses for longer than H3StreamTimeout; our stall check is the same. No review yet. |
 | #1331 (open) | — | Apply HttpProtocolOptions to the request line | nghttp3 rejects bad methods and spaces already; a `#` in the path is accepted. No review yet. |
-| #1352 (open) | — | Refuse a handshake without ALPN | We accept a client that sends no ALPN; a wrong one is refused. No review yet. |
+| #1352 (open) | — | Refuse a handshake without ALPN | We accept a client that sends no ALPN; a wrong one is refused. No review yet. Port next. |
 | #1410 (open) | — | Send 103 Early Hints as an interim response | On 2.4 the hint is lost and the final response is right. No review yet. |
+| #1438 (open) | — | NEW_TOKEN for returning clients, who then need no Retry; `H3AddressValidation auto`; tell ngtcp2 that a Retry validated the address | We have the bug of the last part: `h3q_conn_new()` does not set `settings.token`, so ngtcp2 keeps to three times the received bytes and a long certificate chain can take another round trip. No review yet. Port that and the tokens next; `auto` after a review. |
+| #1431 (open) | — | HTTP/3 part in `server-status`, and `http3-status` for all children | New feature, 380 lines in a new file, with shared memory. Not tried on Windows by its author. No review yet. Wait. |
